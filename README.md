@@ -7,6 +7,10 @@ The physics (speeds, curve, AI skill, scoring, levels) are ported from the origi
 - **Controls (PC):** mouse moves, click or Space serves, Esc quits.
 - Single C file, SDL2 2D renderer, no other dependencies.
 
+## Browser version
+
+`web/index.html` is a single-file WebGL (three.js) version of the same game with the same physics. Open it in a browser (needs internet once, for three.js from a CDN), or host the `web/` folder on GitHub Pages.
+
 ## Build
 
 - **GitHub Actions:** every push builds a `Hookshot-tg5040` artifact (TrimUI Brick / Brick Pro, stock firmware). Download it from the Actions tab and copy the `Hookshot` folder to the SD card (check the app folder layout against an existing app).
