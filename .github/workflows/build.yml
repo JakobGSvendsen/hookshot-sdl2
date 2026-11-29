@@ -1,0 +1,35 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # Fast sanity check: compile against real SDL2 on a normal Linux runner.
+  compile-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - run: gcc -O2 -Wall -Wextra hookshot.c -o hookshot $(sdl2-config --cflags --libs) -lm
+
+  # Cross-compile for the TrimUI Brick / Brick Pro (tg5040) inside the community toolchain image.
+  tg5040:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/loveretro/tg5040-toolchain:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show toolchain
+        run: |
+          echo "CROSS_COMPILE=$CROSS_COMPILE"; echo "SYSROOT=$SYSROOT"; echo "PREFIX=$PREFIX"
+          ls /opt 2>/dev/null | head
+      - name: Build
+        run: sh ./build.sh
+      - name: Check binary
+        run: file dist/Hookshot/hookshot || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hookshot-tg5040
+          path: dist/

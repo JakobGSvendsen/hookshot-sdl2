@@ -1,0 +1,5 @@
+hookshot
+hookshot.exe
+dist/
+*.log
+best.txt
