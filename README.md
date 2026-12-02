@@ -9,7 +9,7 @@ The physics (speeds, curve, AI skill, scoring, levels) are ported from the origi
 
 ## Browser version
 
-`web/index.html` is a single-file WebGL (three.js) version of the same game with the same physics. Open it in a browser (needs internet once, for three.js from a CDN), or host the `web/` folder on GitHub Pages.
+`web/index.html` is a single-file WebGL (three.js) version of the same game with the same physics. Open it in a browser (needs internet once, for three.js from a CDN), or host the `web/` folder on GitHub Pages. The **Classic graphics** button (or the G key) switches to a flat black-and-white wireframe look with blue and red paddles, like the original; the choice is remembered.
 
 ## Build
 

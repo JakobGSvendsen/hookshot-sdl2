@@ -14,12 +14,15 @@ canvas{display:block;touch-action:none;cursor:none}
 #msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;padding:24px}
 #msg h1{margin:0 0 8px;font-size:34px;text-shadow:0 0 18px #8f7cf0}
 #msg p{margin:0;color:var(--dim);font-size:16px;max-width:320px}
+#gfx{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));font:600 14px "Trebuchet MS",Verdana,sans-serif;color:var(--ink);background:rgba(18,10,36,.75);border:1px solid #8f7cf0;border-radius:8px;padding:9px 14px;cursor:pointer;z-index:5}
+#gfx:hover{background:rgba(143,124,240,.35)}#gfx:focus-visible{outline:2px solid #4de1d2;outline-offset:2px}
 #toast{position:fixed;left:0;right:0;top:22%;text-align:center;font-size:26px;font-weight:700;color:#ffb43c;text-shadow:0 0 14px #ffb43c;pointer-events:none;opacity:0;transition:opacity .4s}
 </style>
 </head>
 <body>
 <div id="hud"><span id="lv"></span><span><span class="dots" id="pl"></span> <span class="dots cpu" id="el"></span></span><span id="sc"></span></div>
 <div id="toast"></div>
+<button id="gfx" type="button" title="Switch graphics (G)">Classic graphics</button>
 <div id="msg"><h1></h1><p></p></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -30,10 +33,11 @@ const FHu=FH/U,PWu=PW2/U,PHu=PH2/U,Ru=BR/U,D=6.6,CAMZ=2.2;
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 document.body.prepend(renderer.domElement);
+const dpr2=Math.min(devicePixelRatio||1,2),cv2=document.createElement('canvas'),cx2=cv2.getContext('2d');cv2.style.display='none';document.body.prepend(cv2);
 const scene=new THREE.Scene();scene.background=new THREE.Color('#120a24');scene.fog=new THREE.Fog('#120a24',3.5,11);
 const cam=new THREE.PerspectiveCamera(60,1,.1,50);cam.position.z=CAMZ;
 let W,H,K;
-function resize(){W=innerWidth;H=innerHeight;renderer.setSize(W,H);cam.aspect=W/H;const hv=Math.max(.85,1.15/cam.aspect);cam.fov=2*Math.atan(hv/CAMZ)*180/Math.PI;cam.updateProjectionMatrix();K=(H/2)/hv}
+function resize(){W=innerWidth;H=innerHeight;renderer.setSize(W,H);cam.aspect=W/H;const hv=Math.max(.85,1.15/cam.aspect);cam.fov=2*Math.atan(hv/CAMZ)*180/Math.PI;cam.updateProjectionMatrix();K=(H/2)/hv;cv2.width=W*dpr2;cv2.height=H*dpr2;cv2.style.width=W+'px';cv2.style.height=H+'px'}
 addEventListener('resize',resize);resize();
 function canvasTex(w,fn){const c=document.createElement('canvas');c.width=c.height=w;fn(c.getContext('2d'),w);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t}
 const grid=canvasTex(256,(g,w)=>{g.fillStyle='#1b1033';g.fillRect(0,0,w,w);g.shadowColor='#8f7cf0';g.shadowBlur=14;g.strokeStyle='#a99bff';g.lineWidth=5;g.strokeRect(0,0,w,w)});
@@ -99,9 +103,13 @@ function next(){
   else{ballReset();state='ready'}
   if(score>best){best=score;try{localStorage.setItem('cb_best',best)}catch(e){}}hud()}
 function stop(){b.vx=b.vy=b.vz=b.cx=b.cy=0;state='wait';wt=30;hud()}
-function point(m){me.tx=clamp((cam.position.x+(m.clientX-W/2)/K)*U,-FW+PW2,FW-PW2);me.ty=clamp((m.clientY-H/2)/K*U,-FH+PH2,FH-PH2)}
+function classicScale(){return Math.min(W*.92/(2*FW),H*.78/(2*FH))}
+function point(m){
+  if(classic){const C=classicScale();me.tx=clamp((m.clientX-W/2)/C,-FW+PW2,FW-PW2);me.ty=clamp((m.clientY-(H/2+H*.02))/C,-FH+PH2,FH-PH2)}
+  else{me.tx=clamp((cam.position.x+(m.clientX-W/2)/K)*U,-FW+PW2,FW-PW2);me.ty=clamp((m.clientY-H/2)/K*U,-FH+PH2,FH-PH2)}}
 addEventListener('pointermove',point);
-renderer.domElement.addEventListener('pointerdown',e=>{point(e);if(state==='over'||state==='win')restart();else serve()});
+const onDown=e=>{point(e);if(state==='over'||state==='win')restart();else serve()};
+renderer.domElement.addEventListener('pointerdown',onDown);cv2.addEventListener('pointerdown',onDown);
 let flz=0,ft=9;
 function bump(z){flz=z;ft=0;hist.length=0}
 function step(){
@@ -128,7 +136,25 @@ function step(){
   hist.push([b.x,b.y,b.z]);if(hist.length>NT)hist.shift();
 }
 let acc=0,last=performance.now();
+const scl=z=>1-(2/Math.PI)*Math.atan(z/31.066);
+function drawClassic(dt,a){
+  const g=cx2,C=classicScale(),ox=W/2,oy=H/2+H*.02,L=(p,c)=>p+(c-p)*a;
+  g.setTransform(dpr2,0,0,dpr2,0,0);g.fillStyle='#000';g.fillRect(0,0,W,H);
+  const ring=(z,lw,col)=>{const k=scl(z)*C;g.strokeStyle=col;g.lineWidth=lw;g.strokeRect(ox-FW*k,oy-FH*k,2*FW*k,2*FH*k)};
+  for(let i=0;i<=8;i++)ring(i/8*DEP,1,'#fff');
+  const kn=scl(0)*C,kf=scl(DEP)*C;g.strokeStyle='#fff';g.lineWidth=1;g.beginPath();
+  for(const [sx,sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){g.moveTo(ox+sx*FW*kn,oy+sy*FH*kn);g.lineTo(ox+sx*FW*kf,oy+sy*FH*kf)}g.stroke();
+  const pad=(x,y,z,fill,line)=>{const k=scl(z)*C,w=PW2*k,h=PH2*k,px=ox+x*k,py=oy+y*k;
+    g.fillStyle=fill;g.fillRect(px-w,py-h,2*w,2*h);g.strokeStyle=line;g.lineWidth=2;g.strokeRect(px-w,py-h,2*w,2*h)};
+  pad(L(P0.cx,cpu.x),L(P0.cy,cpu.y),DEP,'rgba(255,0,0,.45)','#ff0000');
+  const bz=clamp(L(P0.bz,b.z),0,DEP),bx=L(P0.bx,b.x),by=L(P0.by,b.y),k=scl(bz)*C,r=BR*k,sx=ox+bx*k,sy=oy+by*k;
+  ring(bz,2,'#fff');
+  const gr=g.createRadialGradient(sx-r*.35,sy-r*.35,r*.1,sx,sy,r);gr.addColorStop(0,'#fff');gr.addColorStop(1,'#777');
+  g.fillStyle=gr;g.beginPath();g.arc(sx,sy,r,0,7);g.fill();
+  if(ft<.35){ft+=dt;ring(flz,3,'rgba(255,255,255,'+Math.max(0,1-ft/.35)+')')}
+  pad(L(P0.mx,me.x),L(P0.my,me.y),0,'rgba(0,0,255,.45)','#6a6aff')}
 function render(dt,a){
+  if(classic){drawClassic(dt,a);return}
   const L=(p,c)=>p+(c-p)*a,bx=L(P0.bx,b.x),by=L(P0.by,b.y),bz=clamp(L(P0.bz,b.z),0,DEP),wz=-bz/DEP*D;
   ball.position.set(bx/U,-by/U,wz);
   ball.rotation.y-=b.cx*dt*40;ball.rotation.x-=b.cy*dt*40;if(state==='play')ball.rotation.x+=dt*2;
@@ -140,6 +166,12 @@ function render(dt,a){
     if(h&&state==='play'){s.visible=true;s.position.set(h[0]/U,-h[1]/U,-clamp(h[2],0,DEP)/DEP*D);const f=.25+.75*i/NT;s.scale.set(.55*f,.55*f,1)}else s.visible=false}
   if(ft<.35){ft+=dt;flash.visible=true;flash.position.z=-flz/DEP*D;const k=ft/.35;flash.material.opacity=Math.max(0,1-k);flash.scale.set(1+k*.12,1+k*.12,1)}else flash.visible=false;
   renderer.render(scene,cam)}
+let classic=false;try{classic=localStorage.getItem('hs_gfx')==='classic'}catch(e){}
+function setGfx(c){classic=c;renderer.domElement.style.display=c?'none':'block';cv2.style.display=c?'block':'none';document.body.style.background=c?'#000':'';
+  $('gfx').textContent=c?'3D graphics':'Classic graphics';try{localStorage.setItem('hs_gfx',c?'classic':'3d')}catch(e){}}
+$('gfx').addEventListener('click',e=>{setGfx(!classic);e.currentTarget.blur()});
+addEventListener('keydown',e=>{if(e.key==='g'||e.key==='G')setGfx(!classic)});
+setGfx(classic);
 restart();
 renderer.setAnimationLoop(t=>{const dt=Math.min(.1,(t-last)/1000||.016);last=t;acc+=dt;while(acc>=TAU){step();acc-=TAU}render(dt,acc/TAU)});
 </script>
