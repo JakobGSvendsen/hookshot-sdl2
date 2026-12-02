@@ -124,11 +124,21 @@ function next(){
   if(score>best){best=score;try{localStorage.setItem('cb_best',best)}catch(e){}}hud()}
 function stop(){b.vx=b.vy=b.vz=b.cx=b.cy=0;state='wait';wt=30;hud()}
 function classicScale(){return Math.min(W*.92/(2*FW),H*.78/(2*FH))}
+function unitsPerPx(){return classic?1/classicScale():U/K}
+let tch=null; // touch: paddle moves relative to where the finger first landed
+function setT(x,y){me.tx=clamp(x,-FW+PW2,FW-PW2);me.ty=clamp(y,-FH+PH2,FH-PH2)}
 function point(m){
-  if(classic){const C=classicScale();me.tx=clamp((m.clientX-W/2)/C,-FW+PW2,FW-PW2);me.ty=clamp((m.clientY-H/2)/C,-FH+PH2,FH-PH2)}
-  else{me.tx=clamp((cam.position.x+(m.clientX-W/2)/K)*U,-FW+PW2,FW-PW2);me.ty=clamp((m.clientY-H/2)/K*U,-FH+PH2,FH-PH2)}}
+  if(m.pointerType==='touch'){
+    if(!tch||tch.id!==m.pointerId)return;
+    const k=unitsPerPx()*1.25;setT(tch.tx+(m.clientX-tch.x)*k,tch.ty+(m.clientY-tch.y)*k);return}
+  if(classic){const C=classicScale();setT((m.clientX-W/2)/C,(m.clientY-H/2)/C)}
+  else setT((cam.position.x+(m.clientX-W/2)/K)*U,(m.clientY-H/2)/K*U)}
 addEventListener('pointermove',point);
-const onDown=e=>{point(e);if(state==='over'||state==='win')restart();else serve()};
+const endT=e=>{if(tch&&tch.id===e.pointerId)tch=null};
+addEventListener('pointerup',endT);addEventListener('pointercancel',endT);
+const onDown=e=>{
+  if(e.pointerType==='touch'){if(!tch)tch={id:e.pointerId,x:e.clientX,y:e.clientY,tx:me.tx,ty:me.ty}}else point(e);
+  if(state==='over'||state==='win')restart();else serve()};
 renderer.domElement.addEventListener('pointerdown',onDown);cv2.addEventListener('pointerdown',onDown);
 let flz=0,ft=9;
 function bump(z){flz=z;ft=0;hist.length=0}
