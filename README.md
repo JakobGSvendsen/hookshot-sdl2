@@ -1,7 +1,7 @@
 # Hookshot (SDL2)
 
 A 3D-tunnel paddle game in the style of the old Flash *Curveball*. Hit the ball back past the computer's paddle; move your paddle as you hit to bend the ball.
-The physics (speeds, curve, AI skill, scoring, levels) are ported from the original game's ActionScript. The graphics are original.
+The physics (field size 300x200, speeds, curve, AI skill, scoring, levels, hit corners) are ported from the original game's ActionScript. The graphics are original apart from the classic look, which imitates the original's colours and layout.
 
 - **Controls (handheld):** right stick moves the paddle, A/B/X/Y serves (cover the ball first), Select/Start quits.
 - **Controls (PC):** mouse moves, click or Space serves, Esc quits.
@@ -9,7 +9,7 @@ The physics (speeds, curve, AI skill, scoring, levels) are ported from the origi
 
 ## Browser version
 
-`web/index.html` is a single-file WebGL (three.js) version of the same game with the same physics. Open it in a browser (needs internet once, for three.js from a CDN), or host the `web/` folder on GitHub Pages. The **Classic graphics** button (or the G key) switches to a flat black-and-white wireframe look with blue and red paddles, like the original; the choice is remembered.
+`web/index.html` is a single-file WebGL (three.js) version of the same game with the same physics. Open it in a browser (needs internet once, for three.js from a CDN), or host the `web/` folder on GitHub Pages. The **Classic graphics** button (or G) switches to a flat green-wireframe look modelled on the original's screenshots. The modern look has an optional **3D camera** (C): off by default so the tunnel stays fixed like the classic one. Both remember your choice. The paddles are crossed into four corners, and the corner you hit lights up, as in the original.
 
 ## Build
 

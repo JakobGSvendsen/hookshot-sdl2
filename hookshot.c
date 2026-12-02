@@ -7,13 +7,13 @@
 #include <string.h>
 #define LW 1024
 #define LH 768
-#define FW 108.f
-#define FH 72.f
+#define FW 150.f
+#define FH 100.f
 #define PW2 30.f
 #define PH2 20.f
 #define BR 15.f
 #define DEP 75.f
-#define S 4.3f
+#define S 3.2f
 static SDL_Renderer *rd;
 static const float cx = LW / 2, cy = LH / 2 + 20;
 static const float LS[10] = {17,14,11,9,7,5,3.5f,2.75f,2,1}, LV[10] = {2,2.33f,2.66f,3,3.33f,3.66f,4,4.33f,4.66f,6}, LC[10] = {25,22.5f,20,17.5f,15,12.5f,10,10,10,10};
@@ -42,6 +42,11 @@ static struct { float mx, my, cx, cy, bx, by, bz; } p0;
 #define NH 14
 static float hist[NH][3]; static int nh = 0;
 static float flz = 0, flt = 9;
+// paddle corner lights: who 0 = player, 1 = computer; q 0 UL, 1 UR, 2 BL, 3 BR, 4 centre (rule from the original: 7 / 5 unit dead zone)
+static struct { int q, age; } pf[2] = {{-1, 99}, {-1, 99}};
+static int quadOf(float dx, float dy) { if (dx < -7) return dy < 0 ? 0 : 2; if (dx > 7) return dy < 0 ? 1 : 3; if (dy < -5) return dx < 0 ? 0 : 1; if (dy > 5) return dx < 0 ? 2 : 3; return 4; }
+static void lightPad(int who, Pad *p) { pf[who].q = quadOf(b.x - p->x, b.y - p->y); pf[who].age = 0; }
+static float litQ(int who, int q) { if (pf[who].age > 12) return 0; return pf[who].q == q ? fmaxf(0, 1 - pf[who].age / 10.f) : fmaxf(0, 1 - pf[who].age / 5.f) * .62f; }
 static char toastS[24] = ""; static int toastT = 0;
 enum { READY, PLAY, WAIT, OVER, WIN };
 static int state = READY, level = 1, pl = 5, el = 3, score = 0, best = 0, wt = 0, bonus = 3000, bt = 10, hs = 100, cbn = 50, sbn = 150, abn = 100, msg = 0;
@@ -68,7 +73,7 @@ static void fire(void) {
   b.vz = sp(); b.cx = -me.vx / ca(); b.cy = -me.vy / ca();
   if (fabsf(b.cx) < .01f) b.cx = me.x < 0 ? .01f : -.01f;
   if (fabsf(b.cy) < .01f) b.cy = me.y > 0 ? -.01f : .01f;
-  award(); state = PLAY;
+  lightPad(0, &me); award(); state = PLAY;
 }
 static void nextState(void) {
   if (pl < 1) state = OVER;
@@ -80,7 +85,7 @@ static void stopBall(void) { b.vx = b.vy = b.vz = b.cx = b.cy = 0; state = WAIT;
 static void bump(float z) { flz = z; flt = 0; nh = 0; }
 
 static void step(void) {
-  snap();
+  snap(); pf[0].age++; pf[1].age++;
   float ox = me.x, oy = me.y;
   me.x -= (me.x - me.tx) / 1.5f; me.y -= (me.y - me.ty) / 1.5f;
   me.x = cl(me.x, -FW + PW2, FW - PW2); me.y = cl(me.y, -FH + PH2, FH - PH2); me.vx = me.x - ox; me.vy = me.y - oy;
@@ -95,10 +100,10 @@ static void step(void) {
   if (b.y - BR < -FH) { b.y = -FH + BR; b.cy /= 1.2f; b.vy = -b.vy; } else if (b.y + BR > FH) { b.y = FH - BR; b.cy /= 1.2f; b.vy = -b.vy; }
   if (b.x - BR < -FW) { b.x = -FW + BR; b.cx /= 1.2f; b.vx = -b.vx; } else if (b.x + BR > FW) { b.x = FW - BR; b.cx /= 1.2f; b.vx = -b.vx; }
   if (b.z > DEP) {
-    if (hit(&cpu)) { b.z = DEP; b.cx = cpu.vx / ca(); b.cy = cpu.vy / ca(); b.vz = -b.vz; bump(DEP); }
+    if (hit(&cpu)) { b.z = DEP; b.cx = cpu.vx / ca(); b.cy = cpu.vy / ca(); b.vz = -b.vz; lightPad(1, &cpu); bump(DEP); }
     else { el--; stopBall(); }
   } else if (b.z < 0) {
-    if (hit(&me)) { b.z = 0; b.cx = -me.vx / ca(); b.cy = -me.vy / ca(); b.vz = -b.vz; award(); bump(0); }
+    if (hit(&me)) { b.z = 0; b.cx = -me.vx / ca(); b.cy = -me.vy / ca(); b.vz = -b.vz; lightPad(0, &me); award(); bump(0); }
     else { pl--; stopBall(); }
   }
   if (state == PLAY && bonus > 0 && --bt < 0) { bt = 10; bonus -= 25; }
@@ -106,11 +111,14 @@ static void step(void) {
   hist[nh][0] = b.x; hist[nh][1] = b.y; hist[nh][2] = b.z; nh++;
 }
 
-static void paddle(float x, float y, float z, int r, int g, int bl) {
+static void paddle(float x, float y, float z, int r, int g, int bl, int who) {
   float s = sc(z), w = PW2 * S * s, h = PH2 * S * s, px = cx + x * S * s, py = cy + y * S * s;
   col(r, g, bl, 50); frect(px - w, py - h, 2 * w, 2 * h);
+  for (int q = 0; q < 4; q++) { float a = litQ(who, q); if (a > .01f) { col(255, 255, 255, (int)(a * 210)); frect((q & 1) ? px : px - w, (q & 2) ? py : py - h, w, h); } }
   col(r, g, bl, 255); srect(px - w, py - h, 2 * w, 2 * h, 4);
-  SDL_RenderDrawLine(rd, px - w * .2f, py, px + w * .2f, py); SDL_RenderDrawLine(rd, px, py - h * .2f, px, py + h * .2f);
+  SDL_RenderDrawLine(rd, px - w, py, px + w, py); SDL_RenderDrawLine(rd, px, py - h, px, py + h);
+  float cl = (pf[who].q == 4 && pf[who].age <= 12) ? fmaxf(0, 1 - pf[who].age / 10.f) : 0;
+  col(255, 255, 255, (int)(90 + 165 * cl)); srect(px - w * .2f, py - h * .2f, w * .4f, h * .4f, 2);
 }
 static float lerpf(float a, float c, float t) { return a + (c - a) * t; }
 static void draw(float a) {
@@ -119,7 +127,7 @@ static void draw(float a) {
   for (int i = 0; i <= 8; i++) { col(143, 124, 240, 90 + 20 * (8 - i)); box(i / 8.f * DEP, i < 4 ? 2 : 1); }
   col(143, 124, 240, 120);
   for (int i = 0; i < 4; i++) { float sx = i & 1 ? 1 : -1, sy = i & 2 ? 1 : -1; SDL_RenderDrawLine(rd, cx + sx * FW * S, cy + sy * FH * S, cx + sx * FW * S * sc(DEP), cy + sy * FH * S * sc(DEP)); }
-  paddle(lerpf(p0.cx, cpu.x, a), lerpf(p0.cy, cpu.y, a), DEP, 255, 92, 138);
+  paddle(lerpf(p0.cx, cpu.x, a), lerpf(p0.cy, cpu.y, a), DEP, 255, 92, 138, 1);
   float bx0 = lerpf(p0.bx, b.x, a), by0 = lerpf(p0.by, b.y, a), bz = cl(lerpf(p0.bz, b.z, a), 0, DEP), s = sc(bz), rr = BR * S * s;
   col(255, 180, 60, 255); box(bz, 3);
   float W4[4][2] = {{-FW, by0}, {FW, by0}, {bx0, -FH}, {bx0, FH}};
@@ -131,7 +139,7 @@ static void draw(float a) {
   col(255, 243, 201, 150); disc(bx - rr * .3f, by - rr * .3f, rr * .45f);
   col(122, 59, 0, 255); { float dx = cosf(b.ang) * rr * .85f, dy = sinf(b.ang) * rr * .85f; for (int o = -1; o <= 1; o++) SDL_RenderDrawLine(rd, bx - dx + o, by - dy, bx + dx + o, by + dy); }
   if (flt < .35f) { float k = flt / .35f; col(255, 255, 255, (int)(255 * (1 - k))); box(flz + (flz > 0 ? -1 : 1) * k * 8, 5); }
-  paddle(lerpf(p0.mx, me.x, a), lerpf(p0.my, me.y, a), 0, 77, 225, 210);
+  paddle(lerpf(p0.mx, me.x, a), lerpf(p0.my, me.y, a), 0, 77, 225, 210, 0);
   char t[40]; col(233, 227, 255, 255);
   snprintf(t, sizeof t, "LEVEL %d", level); text(t, 20, 18, 4, 0);
   snprintf(t, sizeof t, "SCORE %d", score); text(t, LW - 20 - ((int)strlen(t) * 16 - 4), 18, 4, 0);
