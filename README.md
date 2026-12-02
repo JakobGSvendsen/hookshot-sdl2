@@ -20,3 +20,13 @@ The physics (field size 300x200, speeds, curve, AI skill, scoring, levels, hit c
 If the right stick doesn't respond, `launch.sh` logs button/axis numbers to `hookshot.log`; override the axes with `CB_RSX` / `CB_RSY`.
 
 Status: not yet tested on a device.
+
+## Handheld options
+
+| Control | Action |
+|---|---|
+| L1 (button 4) | Switch Classic look (flat green wireframe, original colours and HUD) / modern look |
+| R1 (button 5) | 3D camera on/off (modern look only; off by default so the tunnel stays fixed) |
+| Keyboard G / C | Same, on a PC |
+
+Choices are saved in `settings.txt`. If your Brick Pro reports different button numbers, run with `CB_DEBUG=1`, read `hookshot.log`, and set `CB_BTN_LOOK` / `CB_BTN_CAM` in `launch.sh`. Not yet tested on a real device.
