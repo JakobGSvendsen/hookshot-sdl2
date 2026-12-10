@@ -17,7 +17,7 @@ The physics (field size 300x200, speeds, curve, AI skill, scoring, levels, hit c
 - **PC:** `gcc -O2 hookshot.c -o hookshot $(sdl2-config --cflags --libs) -lm`
 - **Own toolchain:** `./build.sh` (auto-detects the cross compiler and SDL2; `PC=1 ./build.sh` for a host build).
 
-If the right stick doesn't respond, `launch.sh` logs button/axis numbers to `hookshot.log`; override the axes with `CB_RSX` / `CB_RSY`.
+The right stick is read as axes 3/4 (axes 2 and 5 are the L2/R2 triggers). If it still misbehaves, `launch.sh` logs button/axis numbers to `hookshot.log`; override the axes with `CB_RSX` / `CB_RSY`.
 
 Status: not yet tested on a device.
 

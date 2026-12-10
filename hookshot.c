@@ -237,7 +237,7 @@ static void draw(float a) {
 
 int main(void) {
   int dbg = getenv("CB_DEBUG") != NULL;
-  int rsx = getenv("CB_RSX") ? atoi(getenv("CB_RSX")) : 2, rsy = getenv("CB_RSY") ? atoi(getenv("CB_RSY")) : 3;
+  int rsx = 3, rsy = 4;   // evdev layout: 0/1 left stick, 2 = L2, 3/4 right stick, 5 = R2 (override with CB_RSX / CB_RSY)
   if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK) < 0) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
   SDL_Window *w = SDL_CreateWindow("Hookshot", 0, 0, LW, LH, SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_SHOWN);
   rd = SDL_CreateRenderer(w, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
@@ -246,6 +246,9 @@ int main(void) {
   SDL_SetRenderDrawBlendMode(rd, SDL_BLENDMODE_BLEND); SDL_RenderSetLogicalSize(rd, LW, LH); SDL_ShowCursor(0);
   SDL_Joystick *joy = SDL_NumJoysticks() > 0 ? SDL_JoystickOpen(0) : NULL;
   if (joy) fprintf(stderr, "Joystick: %s, axes %d, buttons %d\n", SDL_JoystickName(joy), SDL_JoystickNumAxes(joy), SDL_JoystickNumButtons(joy));
+  if (joy && SDL_JoystickNumAxes(joy) < 5) { rsx = 2; rsy = 3; }   // pads without trigger axes
+  if (getenv("CB_RSX")) rsx = atoi(getenv("CB_RSX"));
+  if (getenv("CB_RSY")) rsy = atoi(getenv("CB_RSY"));
   FILE *f = fopen("best.txt", "r"); if (f) { if (fscanf(f, "%d", &best) != 1) best = 0; fclose(f); }
   f = fopen("settings.txt", "r"); if (f) { if (fscanf(f, "%d %d", &classic, &sway) != 2) classic = sway = 0; fclose(f); }
   if (getenv("CB_BTN_LOOK")) btnLook = atoi(getenv("CB_BTN_LOOK"));
